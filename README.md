@@ -48,7 +48,7 @@ As mentioned before, there are plenty resources available online that will expla
 
 ## Tooling
 
-Besides WireMock, Cucumber, and Spring Boot, I have used Java 17, Amazon Corretto’s implementation, Gradle, and IntelliJ Idea CE. I will try to keep all dependencies, including tooling as up to date as possible, ensuring that you will run the smallest risk as possible of being impacted by vulnerabilities. Still, whenever you decide to clone the repository and run the application.
+Besides WireMock, Cucumber, and Spring Boot, I have used Java 25, Gradle, and IntelliJ Idea CE. I will try to keep all dependencies, including tooling as up to date as possible, ensuring that you will run the smallest risk as possible of being impacted by vulnerabilities. Still, whenever you decide to clone the repository and run the application.
 
 ## The project
 
@@ -190,8 +190,8 @@ Note that the code is commented out because the stub that is created is actually
 
 #### Prerequisites
 
-To run build and run the application, it is required to have [Java 17](https://jdk.java.net/17/) installed.
-The build is tested with [Amazon Corretto 17](https://docs.aws.amazon.com/corretto/latest/corretto-17-ug/downloads-list.html).
+To build and run the application, use [Java 25](https://jdk.java.net/25/).
+The Gradle toolchain can download a compatible JDK automatically when needed.
 
 #### Build commands
 
