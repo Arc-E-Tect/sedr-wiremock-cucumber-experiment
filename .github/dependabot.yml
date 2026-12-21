@@ -1,0 +1,21 @@
+# Dependabot opens security updates only: a pull request for each dependency with a
+# known vulnerability. Routine version updates are done by hand with refreshVersions,
+# so `open-pull-requests-limit: 0` switches them off while keeping this configuration
+# for the security updates.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "fix(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "fix(ci)"
