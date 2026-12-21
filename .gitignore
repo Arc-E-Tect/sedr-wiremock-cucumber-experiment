@@ -1,6 +1,55 @@
-# Ignore Gradle project-specific cache directory
-.gradle
+# Local environment and secret files
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
 
-# Ignore Gradle build output directory
-build
-/.idea/
+# Keystores never belong in the repository; see ZERO_CREDENTIALS_POLICY.md
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# JVM output, logs and crash logs
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+
+# Build artifacts, except the Gradle wrapper, which must be committed
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Gradle and Kotlin build state
+.gradle/
+build/
+.kotlin/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+/out/
+
+# VS Code: only the shared settings are committed
+.vscode/*
+!.vscode/settings.json
+
+# Eclipse and VS Code Java compile output
+bin/
+
+# Operating-system files
+.DS_Store
+
+# Scratch projects
+tmp/
+
+# Git worktrees belong in ../worktrees-<repo name>/, never inside the checkout
+/worktrees/
