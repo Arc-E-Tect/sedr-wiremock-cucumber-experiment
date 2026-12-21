@@ -1,10 +1,11 @@
 name: CI
 
+# The use_* branches are protected like main, with the same required `build` check.
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "use_*" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "use_*" ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
