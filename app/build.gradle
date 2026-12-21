@@ -136,8 +136,8 @@ springBoot {
     buildInfo {
         properties {
             name = "WCE: Wiremock Cucumber Experiment"
+            // No user or host names: build info is served by /actuator/info.
             additional = [
-                    by: System.properties['user.name'],
                     continuousIntegration: System.getenv('CI') ? true: false,
             ]
         }
