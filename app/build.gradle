@@ -164,6 +164,8 @@ dependencies {
 
 dependencyCheck {
     failBuildOnCVSS = (System.getenv('FAIL_ON_FATAL') == 'true') ? 9 : 11
+    // Each suppression states why it does not apply here, and expires.
+    suppressionFile = rootProject.file('config/dependency-check-suppressions.xml').path
     nvd {
         apiKey = System.getenv('NVD_APIKEY_SEDR')
     }
