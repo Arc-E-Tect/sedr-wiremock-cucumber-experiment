@@ -20,6 +20,14 @@ io-spring-dependency-management = { id = "io.spring.dependency-management", vers
 
 [versions]
 
+# Security overrides of versions managed by Spring Boot 3.5. This branch stays on Spring Boot 3
+# and wiremock-spring-boot 3, so these patch releases replace the vulnerable ones its
+# dependency management pins. Remove an override once Spring Boot manages that version or newer.
+override-tomcat = "10.1.63"
+override-netty = "4.1.142.Final"
+override-log4j2 = "2.25.6"
+override-jackson = "2.21.10"
+
 owasp-dependency-check = "13.1.0"
 
 jakarta = "6.1.0"

@@ -40,6 +40,12 @@ plugins {
     alias libs.plugins.owasp.dependency.check
 }
 
+// Security overrides of versions managed by Spring Boot 3.5; see gradle/libs.versions.toml.
+ext['tomcat.version'] = libs.versions.override.tomcat.get()
+ext['netty.version'] = libs.versions.override.netty.get()
+ext['log4j2.version'] = libs.versions.override.log4j2.get()
+ext['jackson-bom.version'] = libs.versions.override.jackson.get()
+
 repositories {
     // Use Maven Central for resolving dependencies.
     mavenCentral()
