@@ -1,0 +1,216 @@
+name: Dependency Scan of use_* Branches
+
+# Dependabot raises alerts and security updates for the default branch only. The
+# protected use_* branches deliberately stay on older WireMock and Spring Boot
+# lines, so they are scanned here instead, with OWASP dependency-check, which each
+# use_* branch applies in its own build.
+#
+# The scan runs on a schedule, not on every change: a vulnerability is published
+# on the world's schedule, not on this repository's. Scheduled workflows only run
+# from the default branch, so this workflow lives on main and checks out each
+# use_* branch in turn. A new use_* branch is picked up without changing this file.
+#
+# dependency-check needs the NVD database. One job refreshes a cache of it; every
+# branch's scan reuses that cache rather than downloading the database again.
+
+on:
+  schedule:
+    - cron: '0 7 * * 5'   # Every Friday at 07:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: dependency-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  discover-branches:
+    name: Discover use_* branches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      branches: ${{ steps.list.outputs.branches }}
+      first: ${{ steps.list.outputs.first }}
+    steps:
+      - name: List use_* branches
+        id: list
+        run: |
+          branches=$(git ls-remote --heads "https://github.com/${GITHUB_REPOSITORY}.git" 'refs/heads/use_*' \
+            | awk '{ sub("refs/heads/", "", $2); print $2 }' | sort)
+          if [ -z "$branches" ]; then
+            echo "::notice title=No use_* branches::There are no use_* branches to scan."
+          fi
+          echo "branches=$(printf '%s\n' "$branches" | jq -R . | jq -sc 'map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+          echo "first=$(printf '%s\n' "$branches" | head -1)" >> "$GITHUB_OUTPUT"
+
+  refresh-nvd-cache:
+    name: Refresh NVD Cache
+    needs: discover-branches
+    if: needs.discover-branches.outputs.first != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      update_failed: ${{ steps.nvd-update.outputs.nvd_update_failed }}
+
+    steps:
+      # Any use_* branch will do: they all apply the dependency-check plugin, and
+      # the database it downloads does not depend on the project.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.discover-branches.outputs.first }}
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Compute cache date key
+        id: cache-date
+        run: echo "date_key=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore NVD Database Cache
+        id: nvd-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: ${{ runner.os }}-dependency-check-${{ steps.cache-date.outputs.date_key }}
+          restore-keys: |
+            ${{ runner.os }}-dependency-check-
+
+      - name: Update NVD database
+        id: nvd-update
+        run: |
+          if [ -z "$NVD_APIKEY_SEDR" ]; then
+            echo "::warning title=NVD API Key Missing::The NVD_APIKEY_SEDR secret is not set. Without it the NVD download is rate-limited and is likely to time out."
+          fi
+          OUTFILE="$RUNNER_TEMP/nvd-update-output.txt"
+          timeout 1800 ./gradlew dependencyCheckUpdate --no-configuration-cache --no-parallel 2>&1 | tee "$OUTFILE"
+          EXIT_CODE="${PIPESTATUS[0]}"
+
+          # The NVD is frequently unavailable or rate-limited. That is not this
+          # repository's problem to fail over, so a service error warns and the
+          # next run retries with whatever cache survived.
+          if [ "$EXIT_CODE" -eq 124 ]; then
+            echo "::warning title=NVD Database Update Timeout::The NVD update exceeded 30 minutes and was aborted. It will be retried in a later run."
+            echo "nvd_update_failed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$EXIT_CODE" -ne 0 ]; then
+            if grep -qE "NVD Returned Status Code|Error updating the NVD Data|NvdApiException|NVD API request failures" "$OUTFILE"; then
+              echo "::warning title=NVD Service Unavailable::The NVD update failed with a service error. It will be retried in a later run."
+              echo "nvd_update_failed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            exit "$EXIT_CODE"
+          fi
+        env:
+          NVD_APIKEY_SEDR: ${{ secrets.NVD_APIKEY_SEDR }}
+
+      - name: Save NVD Database Cache
+        if: steps.nvd-update.outputs.nvd_update_failed != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: ${{ runner.os }}-dependency-check-${{ steps.cache-date.outputs.date_key }}
+
+  scan:
+    name: Scan ${{ matrix.branch }}
+    needs: [discover-branches, refresh-nvd-cache]
+    if: needs.refresh-nvd-cache.outputs.update_failed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      # One branch's findings must not hide another's.
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJSON(needs.discover-branches.outputs.branches) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.branch }}
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      - name: Compute cache date key
+        id: cache-date
+        run: echo "date_key=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore NVD Database Cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: ${{ runner.os }}-dependency-check-${{ steps.cache-date.outputs.date_key }}
+          restore-keys: |
+            ${{ runner.os }}-dependency-check-
+
+      - name: Check that the branch applies dependency-check
+        id: tasks
+        run: |
+          if ./gradlew -q :app:tasks --all | grep -q '^dependencyCheckAnalyze'; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=Dependency-Check Missing::${{ matrix.branch }} does not apply the org.owasp.dependencycheck plugin, so it cannot be scanned. Add it as the other use_* branches do."
+            exit 1
+          fi
+
+      - name: Scan for vulnerabilities
+        id: vulnerability-scan
+        run: |
+          OUTFILE="$RUNNER_TEMP/nvd-scan-output.txt"
+          timeout 900 ./gradlew dependencyCheckAnalyze --no-configuration-cache --no-parallel 2>&1 | tee "$OUTFILE"
+          EXIT_CODE="${PIPESTATUS[0]}"
+          if [ "$EXIT_CODE" -eq 124 ]; then
+            echo "::warning title=Vulnerability Scan Timeout::The scan of ${{ matrix.branch }} exceeded 15 minutes and was aborted. It will be retried in a later run."
+            exit 0
+          elif [ "$EXIT_CODE" -ne 0 ]; then
+            if grep -qE "NVD Returned Status Code|NvdApiException|NVD API request failures" "$OUTFILE"; then
+              echo "::warning title=NVD Service Unavailable::The scan of ${{ matrix.branch }} failed with an NVD service error. It will be retried in a later run."
+              exit 0
+            fi
+            exit "$EXIT_CODE"
+          fi
+        env:
+          NVD_APIKEY_SEDR: ${{ secrets.NVD_APIKEY_SEDR }}
+          # A finding with a CVSS score of 9 or more fails the branch's scan.
+          FAIL_ON_FATAL: 'true'
+
+      - name: Upload Vulnerability Report
+        if: always() && steps.tasks.outputs.available == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-check-report-${{ matrix.branch }}
+          path: app/build/reports/dependency-check/dependency-check-report.html
+          if-no-files-found: warn
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo "## Dependency scan of ${{ matrix.branch }}"
+            echo "- Outcome: ${{ steps.vulnerability-scan.outcome }}"
+            echo "- Report: artifact \`dependency-check-report-${{ matrix.branch }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

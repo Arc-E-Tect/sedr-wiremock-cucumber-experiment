@@ -6,7 +6,7 @@
 | ------- | --------- |
 | Latest  | Yes       |
 
-Only the latest commit on `main` receives security fixes.
+Only the latest commit on `main` and on each protected `use_*` branch receives security fixes.
 
 ## Reporting a Vulnerability
 
@@ -46,4 +46,5 @@ Please include as much detail as possible: the affected commit, steps to reprodu
 
 - Dependabot alerts report known vulnerabilities in dependencies, and Dependabot security updates open a pull request that fixes each one.
 - Every push to `main` submits the resolved Gradle dependency graph, transitive dependencies included, so Dependabot sees what the build actually uses.
+- Dependabot covers `main` only, so the protected `use_*` branches get a weekly OWASP dependency-check scan in `dependency-scan.yml`; a finding with a CVSS score of 9 or more fails a branch's scan.
 - Dependencies are updated through pull requests.

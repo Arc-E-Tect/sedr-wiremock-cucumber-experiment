@@ -7,7 +7,7 @@ Test credentials are no exception: a weak test password that is committed once i
 ## Where credentials live
 
 - **GitHub Actions:** in GitHub Actions secrets.
-  The workflows need none today; they use only the job's own read-only `GITHUB_TOKEN`.
+  The only one this repository uses is `NVD_APIKEY_SEDR`, the NVD API key for the weekly dependency scan of the `use_*` branches.
 - **Local development:** in environment variables, or in a local `.env` file.
   `.env` and `.env.*` are ignored by Git; only sanitized `.env.example`, `.env.sample` and `.env.template` files may be committed.
 - **Deployed software:** in the platform's own secret store, injected at run time.
