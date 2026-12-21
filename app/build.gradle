@@ -36,6 +36,8 @@ plugins {
 
     alias libs.plugins.io.spring.dependency.management
     alias libs.plugins.org.springframework.boot
+
+    alias libs.plugins.owasp.dependency.check
 }
 
 repositories {
@@ -145,4 +147,22 @@ springBoot {
 
 dependencies {
     testImplementation libs.wiremock.spring.boot
+}
+
+// ------------------------------------------------------------
+// OWASP dependency-check
+//
+// Dependabot covers main only, so this branch is scanned weekly by
+// .github/workflows/dependency-scan.yml on main. The NVD API key is read
+// from the environment and never committed.
+
+dependencyCheck {
+    failBuildOnCVSS = (System.getenv('FAIL_ON_FATAL') == 'true') ? 9 : 11
+    nvd {
+        apiKey = System.getenv('NVD_APIKEY_SEDR')
+    }
+    analyzers {
+        nodeAudit.enabled = false
+        nodePackage.enabled = false
+    }
 }
