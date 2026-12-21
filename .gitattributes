@@ -10,3 +10,7 @@
 # Binary files should be left untouched
 *.jar           binary
 *.png           binary
+
+# Shell scripts and Git hooks run on Linux and macOS and must use lf
+*.sh            text eol=lf
+/.githooks/*    text eol=lf

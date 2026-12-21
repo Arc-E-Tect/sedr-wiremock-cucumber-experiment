@@ -246,6 +246,12 @@ Note that the code is commented out because the stub that is created is actually
 To build and run the application, use [Java 25](https://jdk.java.net/25/).
 The Gradle toolchain can download a compatible JDK automatically when needed.
 
+After cloning, install the repository's Git hooks once:
+```console
+./scripts/setup-hooks.sh
+```
+They reject keystores and likely hardcoded secrets before a commit is made; see [.githooks/README.md](.githooks/README.md), [SECURITY.md](SECURITY.md) and [ZERO_CREDENTIALS_POLICY.md](ZERO_CREDENTIALS_POLICY.md).
+
 #### Build commands
 
 To build the application and run all tests, execute from the commandline: 
